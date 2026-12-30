@@ -1,0 +1,98 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GradeMate</title>
+<meta name="claude:search" content="Aplikasi buku nilai guru berbahasa Indonesia. Buat penilaian, isi nilai di tabel, simpan foto soal tiap tugas, lihat rata-rata dan rekap, lalu ekspor CSV.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f6fd;--card:#fff;--ink:#1d2b53;--soft:#5b688c;--line:#dbe3f4;--sun:#ffd23f;--red:#c92f50;--mint:#d8f5e6;--pink:#ffe3e8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#121a33;--card:#1b2547;--ink:#eef2ff;--soft:#a9b4d8;--line:#303f6d;--red:#ff8098;--mint:#1f5a45;--pink:#6a2b40}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#121a33;--card:#1b2547;--ink:#eef2ff;--soft:#a9b4d8;--line:#303f6d;--red:#ff8098;--mint:#1f5a45;--pink:#6a2b40}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Nunito,system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:20px 16px}h1,h2{font-family:"Baloo 2",system-ui,sans-serif;margin:0;line-height:1.3}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}header label{display:flex;align-items:center}#kelas{width:90px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0}@media(max-width:600px){nav{grid-template-columns:repeat(2,1fr)}}
+nav button{text-align:left}nav small{display:block;font-weight:400;color:var(--soft)}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;max-width:100%}
+button{cursor:pointer;font-weight:700}button.on,button.on small,button.go{background:var(--sun);border-color:var(--sun);color:#1d2b53}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.between{justify-content:space-between}
+.box{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+label{display:grid;gap:4px;font-weight:700}.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+.scroll{overflow:auto;border:1.5px solid var(--line);border-radius:14px;background:var(--card)}table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:7px 10px;text-align:center;white-space:nowrap}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:var(--card);white-space:normal;min-width:150px}
+td input[type=number]{width:70px;text-align:center}input.empty{border-style:dashed}
+.s1{background:var(--mint)}.s2{background:var(--pink)}.s3{border-color:var(--red)}
+img{max-width:100%;border-radius:10px}img.t{width:56px;height:56px;object-fit:cover;vertical-align:middle}
+a{color:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
+#msg{color:var(--soft);min-height:1.5em}
+@media print{nav,button,.np{display:none!important}}
+</style></head><body><main>
+<header><h1>✏️ GradeMate</h1><label class="row">Kelas <input id="kelas" placeholder="3A"></label></header>
+<nav id="nav" aria-label="Mata pelajaran"></nav><div id="msg" role="status">Memuat data…</div><div id="app"></div></main>
+<script>
+(()=>{const open=new Promise((ok,no)=>{const r=indexedDB.open("grademate",1);r.onupgradeneeded=()=>r.result.createObjectStore("d");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const run=async(mode,fn)=>{const db=await open;return new Promise((ok,no)=>{const t=db.transaction("d",mode),q=fn(t.objectStore("d"));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})};
+const all=async()=>{const k=await run("readonly",s=>s.getAllKeys()),v=await run("readonly",s=>s.getAll());return k.map((id,i)=>({id,data:()=>v[i]}))};
+const put=(id,v)=>run("readwrite",s=>s.put(v,id));
+const col={get:async()=>({docs:await all()}),doc:id=>({set:v=>put(id,v),delete:()=>run("readwrite",s=>s.delete(id))})};
+const save=async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+const api={db:{collection:()=>col},user:{id:async()=>"lokal"},downloads:{save},assets:{delete:async()=>{},upload:b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok({id:r.result});r.onerror=no;r.readAsDataURL(b)})}};
+window.claude={use:async n=>api[n]};
+const box=document.createElement("div");box.className="row np";
+box.innerHTML='<button>Cadangkan data</button><label>Pulihkan dari cadangan<input type="file" accept=".json"></label>';
+document.querySelector("main").append(box);
+box.querySelector("button").onclick=async()=>save({filename:"cadangan-grademate.json",data:JSON.stringify(Object.fromEntries((await all()).map(x=>[x.id,x.data()])))});
+box.querySelector("input").onchange=async ev=>{try{const o=JSON.parse(await ev.target.files[0].text());for(const [k,v] of Object.entries(o))await put(k,v);location.reload()}catch{alert("File cadangan tidak bisa dibaca.")}};
+document.addEventListener("click",ev=>{const a=ev.target.closest("a[href^='data:']");if(!a)return;ev.preventDefault();const o=document.createElement("div"),i=new Image();o.style.cssText="position:fixed;inset:0;background:#000d;display:grid;place-items:center;z-index:9;padding:16px";i.src=a.href;i.style.maxHeight="90vh";o.append(i);o.onclick=()=>o.remove();document.body.append(o)})})();
+</script>
+<script>
+const M="Ahmad Ahyarudin|Ahmad Bilal Saputra|Ahmad Jumadil|Aisyah Apiqa Putri|Alsa Juswandi|Ayunda Wulandari|Azril Rahandika Rizman|Luqman Alnisar|Muh. Azzam Kholif Al-Fariq|Muhammad Ahsan Abis Yusuf|Muhammad Fahrianto|Muhammad Rehan N.|Muhammad Rehan Pratama|Muhammad Surya Audzah|Nur Hanafiah|Nur Hanifiah|Savira|Zulfadhli".split("|");
+const MP=["Bahasa Indonesia","Matematika","Bahasa Kutai","PKN","IPAS","PJOK","Bahasa Inggris","Seni Rupa"];
+const ST=["Belum dinilai","✓ Sudah dinilai","↻ Perlu diperbaiki","— Belum mengumpulkan"];
+let meta={kelas:"",cats:["Tugas Harian","Praktik","Kuis","Ulangan Harian","Proyek","Sumatif","Portofolio"]},T={},col,assets,dl,view="nilai",arg,mapel=MP[0],fcat="";
+const $=s=>document.querySelector(s),e=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),say=t=>$("#msg").textContent=t;
+const timers={},chain={};
+function save(id){if(!col){say("Perubahan belum bisa disimpan di tampilan ini.");return}say("Menyimpan…");clearTimeout(timers[id]);timers[id]=setTimeout(()=>{chain[id]=(chain[id]||Promise.resolve()).then(()=>{const d=id=="meta"?meta:T[id];if(d)return col.doc(id).set(JSON.parse(JSON.stringify(d)))}).then(()=>say("Tersimpan ✓")).catch(()=>say("Gagal menyimpan. Cek koneksi, lalu ubah lagi."))},600)}
+const list=m=>Object.entries(T).filter(([,t])=>(!m||t.mapel==m)).sort((a,b)=>a[1].date.localeCompare(b[1].date));
+const sc=(t,i)=>t.scores[i]||(t.scores[i]={v:"",s:0,c:"",f:"",log:[]});
+const avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):"–";
+const vals=(ts,i)=>ts.map(([,t])=>t.scores[i]?.v).filter(v=>v!==""&&v!=null).map(Number);
+const opts=(a,s)=>a.map(x=>`<option ${x==s?"selected":""}>${e(x)}</option>`).join("");
+const inp=(id,i)=>{const r=T[id].scores[i]||{};return `<input type="number" min="0" max="100" inputmode="numeric" data-v="${id}" data-i="${i}" value="${e(r.v)}" class="${r.v===""||r.v==null?"empty":""}" aria-label="Nilai ${e(M[i])}">`};
+const img=(u,c="t")=>u?`<a href="${e(u)}" target="_blank"><img class="${c}" src="${e(u)}" alt="Foto tugas"></a>`:"";
+const up=(k,id,i="")=>assets?`<label class="np"><span>📷 ${k}</span><input type="file" accept="image/*" data-up="${id}" data-i="${i}"></label>`:"";
+async function photo(file){const bm=await createImageBitmap(file),k=Math.min(1,1400/Math.max(bm.width,bm.height)),c=document.createElement("canvas");c.width=bm.width*k;c.height=bm.height*k;c.getContext("2d").drawImage(bm,0,0,c.width,c.height);const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.8));return (await assets.upload(blob)).id}
+function go(v,a){view=v;arg=a;draw()}
+const IC=["📖","➗","🗣️","🏛️","🔬","⚽","🔤","🎨"];
+function sum(){const n=M.map((_,i)=>avg(vals(list(mapel),i))).filter(x=>x!="–").map(Number);return `Rata-rata kelas <b>${avg(n)}</b>, tertinggi <b>${n.length?Math.max(...n):"–"}</b>, terendah <b>${n.length?Math.min(...n):"–"}</b>`}
+function draw(){
+if(view=="task"&&T[arg])mapel=T[arg].mapel;
+$("#nav").innerHTML=MP.map((m,i)=>`<button data-mp="${m}" class="${m==mapel?"on":""}">${IC[i]} ${m}<small>${list(m).length} tugas</small></button>`).join("");
+if(document.activeElement!=$("#kelas"))$("#kelas").value=meta.kelas;
+const ts=list(mapel);let h="";
+if(view=="nilai")h=`<div class="row between"><h2>Nilai ${mapel}</h2><div class="row"><button class="go" data-act="form">＋ Tambah tugas</button>${dl&&ts.length?'<button data-act="csv">Unduh Excel (CSV)</button>':""}</div></div>
+<div id="form" class="box" hidden><div class="form"><label>Nama tugas<input id="nn" placeholder="mis. UH Bab 1"></label><label>Jenis penilaian<input id="nc" list="cats" placeholder="Pilih atau ketik"></label><label>Tanggal diberikan<input type="date" id="nd"></label><label>Batas kumpul<input type="date" id="nb"></label><label>Deskripsi<input id="nx"></label>${assets?'<label>Foto tugas / soal<input type="file" accept="image/*" id="nf"></label>':""}</div><datalist id="cats">${meta.cats.map(c=>`<option value="${e(c)}">`).join("")}</datalist><button class="go" data-act="new">Simpan tugas</button></div>
+${ts.length?`<p id="sum">${sum()}</p><div class="scroll"><table><tr><th>Nama murid</th>${ts.map(([id,t])=>`<th>${img(t.soal)}${t.soal?"<br>":""}<a data-task="${id}">${e(t.name)}</a><br><small>${e(t.cat)}</small></th>`).join("")}<th>Rata-rata</th></tr>${M.map((n,i)=>`<tr><td>${i+1}. <a data-m="${i}">${n}</a></td>${ts.map(([id,t])=>`<td class="s${t.scores[i]?.s||0}">${inp(id,i)}</td>`).join("")}<td data-avg="${i}">${avg(vals(ts,i))}</td></tr>`).join("")}</table></div><p><small>Tekan foto untuk memperbesar, nama tugas untuk status dan catatan. Tekan nama murid untuk riwayatnya.</small></p>`:`<div class="box">Belum ada tugas ${mapel}. Tekan “Tambah tugas” untuk mulai mengisi nilai.</div>`}`;
+if(view=="task"&&T[arg]){const t=T[arg];
+h=`<button data-go="nilai">Kembali ke tabel</button><h2 class="row">${e(t.name)} (${e(t.mapel)})</h2><p>${e(t.cat)}. Diberikan ${e(t.date)||"-"}, batas ${e(t.due)||"-"}. ${e(t.desc)}</p>${img(t.soal)}${up("Foto tugas / soal",arg)}
+${M.map((n,i)=>{const r=t.scores[i]||{};return `<div class="box s${r.s||0}"><b>${i+1}. ${n}</b><div class="row">${inp(arg,i)}<select data-s="${i}" aria-label="Status">${ST.map((s,k)=>`<option value="${k}" ${k==(r.s||0)?"selected":""}>${s}</option>`).join("")}</select><input data-c="${i}" value="${e(r.c)}" placeholder="Catatan">${img(r.f)}</div></div>`}).join("")}
+<button data-act="del">Hapus tugas ini</button>`}
+if(view=="murid")h=`<button data-go="nilai">Kembali ke tabel</button><h2 class="row">${M[arg]}</h2>${MP.map(m=>{const l=list(m);return l.length?`<div class="box"><h2>${m}: ${avg(vals(l,arg))}</h2>${l.map(([id,t])=>{const r=t.scores[arg]||{};return `<p><a data-task="${id}">${e(t.name)}</a>: <b>${e(r.v)||"–"}</b> (${ST[r.s||0]}) ${e(r.c)} ${img(r.f)}<br><small>${(r.log||[]).map(e).join("; ")}</small></p>`}).join("")}</div>`:""}).join("")||"<p>Belum ada tugas untuk murid ini.</p>"}`;
+$("#app").innerHTML=h}
+document.addEventListener("click",async ev=>{const b=ev.target.closest("[data-go],[data-mp],[data-task],[data-m],[data-act]");if(!b)return;const d=b.dataset;
+if(d.go)go(d.go);else if(d.mp){mapel=d.mp;go("nilai")}else if(d.task)go("task",d.task);else if(d.m)go("murid",+d.m);
+else if(d.act=="form")$("#form").hidden=!$("#form").hidden;
+else if(d.act=="new"){const name=$("#nn").value.trim();if(!name){say("Isi nama tugas dulu.");return}const id="t"+Date.now(),cat=$("#nc").value.trim()||"Tugas Harian";if(!meta.cats.includes(cat)){meta.cats.push(cat);save("meta")}T[id]={name,mapel,cat,date:$("#nd").value,due:$("#nb").value,desc:$("#nx").value,soal:"",scores:{}};const f=$("#nf")?.files[0];save(id);if(f){b.disabled=true;say("Mengunggah foto…");try{T[id].soal=await photo(f);save(id)}catch{say("Foto gagal diunggah. Tambahkan lagi lewat nama tugas.")}}go("nilai")}
+else if(d.act=="del"){if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Tekan lagi untuk menghapus nilai dan data penilaian ini";return}const id=arg,t=T[id];delete T[id];go("nilai");if(!col)return;try{await chain[id];await col.doc(id).delete();for(const f of [t.soal,...Object.values(t.scores).map(r=>r.f)])if(f&&assets)await assets.delete(f);say("Penilaian dihapus.")}catch{say("Penghapusan belum tuntas. Muat ulang untuk mengecek.")}}
+else if(d.act=="csv"){const ts=list(mapel),q=v=>{v=String(v??"");return '"'+(/^[=+\-@]/.test(v)?"'":"")+v.replace(/"/g,'""')+'"'};const rows=[["No","Nama",...ts.map(x=>x[1].name),"Rata-rata"],...M.map((n,i)=>[i+1,n,...ts.map(([,t])=>t.scores[i]?.v),avg(vals(ts,i))])];dl.save({filename:"nilai-"+mapel+".csv",data:"\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n")}).catch(()=>say("File tidak jadi diunduh."))}});
+document.addEventListener("input",ev=>{const x=ev.target,d=x.dataset;
+if(x.id=="kelas"){meta.kelas=x.value;save("meta")}
+if(d.v){const r=sc(T[d.v],d.i);if(x.value!==""&&(x.value<0||x.value>100)){say("Nilai harus 0 sampai 100.");return}r.v=x.value;if(r.v!==""&&r.s!=2)r.s=1;if(r.v===""&&r.s==1)r.s=0;x.classList.toggle("empty",r.v==="");const box=x.closest("td,.box");box.className=box.className.replace(/s\d/,"s"+r.s);const s=box.querySelector("select");if(s)s.value=r.s;const c=$(`[data-avg="${d.i}"]`);if(c)c.textContent=avg(vals(list(mapel).filter(([,t])=>!fcat||t.cat==fcat),d.i));if($("#sum"))$("#sum").innerHTML=sum();save(d.v)}
+if(d.c){sc(T[arg],d.c).c=x.value;save(arg)}});
+document.addEventListener("change",async ev=>{const x=ev.target,d=x.dataset;
+if(x.id=="mp"){mapel=x.value;draw()}if(x.id=="fc"){fcat=x.value;draw()}
+if(d.v){const r=sc(T[d.v],d.i),l=new Date().toLocaleDateString("id-ID")+" nilai "+(r.v||"dikosongkan");r.log=[...(r.log||[]),l].slice(-5);save(d.v)}
+if(d.s){sc(T[arg],d.s).s=+x.value;x.closest(".box").className="box s"+x.value;save(arg)}
+if(d.up&&x.files[0]){const id=d.up;say("Mengunggah foto…");try{const a=await photo(x.files[0]);const o=d.i===""?T[id]:sc(T[id],d.i),key=d.i===""?"soal":"f",old=o[key];o[key]=a;save(id);if(view=="task"&&arg==id)draw();if(old)assets.delete(old).catch(()=>{})}catch{say("Foto gagal diunggah. Coba lagi dengan foto JPG atau PNG.")}}});
+(async()=>{try{const c=window.claude;if(!c)throw 0;const [db,user,as,d]=await Promise.all(["db","user","assets","downloads"].map(n=>c.use(n)));assets=as;dl=d;if(!db||!user)throw 0;const ref=db.collection("data/users/"+await user.id());const snap=await ref.get();snap.docs.forEach(s=>{const v=JSON.parse(JSON.stringify(s.data()));s.id=="meta"?meta=v:T[s.id]=v});col=ref;say("")}catch{say("Penyimpanan tidak tersedia. Jangan isi nilai dulu; muat ulang halaman.")}draw()})();
+</script></body></html>
